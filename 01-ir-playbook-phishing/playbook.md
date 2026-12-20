@@ -30,7 +30,10 @@ Microsoft 365 (Exchange Online, Defender for Office 365, Entra ID) with logs for
 
 ## Process Overview
 
-> Diagram: see `diagrams/triage-flow.mmd` *(to be added)*
+```mermaid
+flowchart TD
+    ... весь код схемы ...
+```
 
 Detailed steps by branch:
 
