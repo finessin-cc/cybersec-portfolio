@@ -32,7 +32,66 @@ Microsoft 365 (Exchange Online, Defender for Office 365, Entra ID) with logs for
 
 ```mermaid
 flowchart TD
-    ... весь код схемы ...
+    %% Entry points
+    E1([User report or gateway alert]) --> V["Validate the report"]
+    E2([Forwarding-rule alert]) --> CA["Contain the account<br/><i>shared step</i>"]
+    E3([Finance report of suspicious payment]) --> QPC["Quick payment check<br/>Finance"]
+    E3 --> CBEC["Classify the BEC type"]
+
+    %% Validation
+    V -->|Benign or spam| CLOSE_BENIGN(["Close as benign<br/>notify reporter if any"])
+    V -->|Inconclusive| ESC_T2(["Escalate to Tier 2"])
+    V -->|Malicious link or attachment| IR_REC["Identify recipients<br/>filter by delivery status"]
+    V -->|No payload, impersonation or payment request| QPC
+    V -->|No payload, impersonation or payment request| CBEC
+
+    %% Phishing branch
+    IR_REC --> IR_ATT{"Attachment executed?<br/>EDR"}
+    IR_ATT -->|Yes| ISO["Isolate endpoint<br/>escalate to Tier 2"] --> CA
+    IR_ATT -->|No| IR_CLICK{"Anyone clicked?<br/>UrlClickEvents"}
+    IR_CLICK -->|Yes| CA
+    IR_CLICK -->|No| CE["Contain the email<br/><i>shared step</i>"]
+
+    %% Shared step: Contain the account
+    CA --> SIGNS{"Signs of<br/>compromise?"}
+    SIGNS -->|Yes| ESC_ACC["Escalate to Tier 2 or IR<br/>do not pause containment"] --> RET
+    SIGNS -->|No, forwarding alert only| CLOSE_BENIGN
+    SIGNS -->|No, other entry| MON["Monitor<br/>optional precautionary reset"] --> RET
+    RET{"Calling branch?"}
+    RET -->|Phishing| CE
+    RET -->|Forwarding-rule alert| SCOPE_FWD["Scope compromise<br/>Sent Items, rules, MailItemsAccessed<br/>list sent messages"] --> CBEC
+    RET -->|BEC| SCOPE_BEC["Scope compromise<br/>Sent Items, rules, MailItemsAccessed"]
+    SCOPE_BEC --> VER["Verify request<br/>out-of-band"]
+    SCOPE_BEC --> CE
+
+    %% BEC branch
+    QPC -->|Payment already sent| ASSESS["Assess financial impact and respond<br/><i>update existing case if running</i>"]
+    QPC -->|No payment yet, hold request| CBEC
+
+    CBEC -->|Compromised internal mailbox| ESC_BEC["Escalate to Tier 2 or IR"]
+    ESC_BEC --> ALREADY{"Account already<br/>contained?"}
+    ALREADY -->|No| CA
+    ALREADY -->|Yes| VER
+    ALREADY -->|Yes| CE
+
+    CBEC -->|Spoofed or lookalike sender| BLK["Block sender, domain<br/>and lookalike indicators"]
+    BLK --> CE
+    BLK --> VER
+
+    CBEC -->|Compromised external vendor| VEND["Notify vendor via known-good contact<br/>hold payment to changed details"]
+    VEND --> CE
+    VEND --> VER
+
+    VER -->|Confirmed legitimate, vendor case or misclassified spoof| LIFT["Lift hold if placed"] --> DC
+    VER -->|Unconfirmed or fraudulent| ASSESS
+
+    ASSESS --> PAID{"Payment sent<br/>or data exposed?"}
+    PAID -->|Yes| URG["Urgent escalation<br/>Finance, Legal, DPO, IR"] --> CE
+    PAID -->|No| REJ["Finance rejects request<br/>blocks changed details"] --> CE
+
+    %% Closing
+    CE --> DC(["Document and close"])
+    
 ```
 
 Detailed steps by branch:
