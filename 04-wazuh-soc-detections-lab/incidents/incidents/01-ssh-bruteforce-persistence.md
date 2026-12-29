@@ -1,0 +1,43 @@
+# Incident Report #01: SSH Brute Force to Initial Access and Crontab Persistence
+
+- **Date:** December 29, 2026
+- **Target Host / Agent:** `victim` (`192.168.122.186`, Ubuntu 24.04.3 LTS)
+- **Source IP:** `192.168.ххх.х` (KVM host in isolated lab network)
+- **Compromised Account (simulated):** `analyst` (following failed attempts against non-existent user `fakeuser`)
+- **SIEM:** Wazuh 4.x (single-node Docker deployment)
+- **Overall Severity:** High (chained intrusion scenario)
+- **MITRE ATT&CK Mapping:**
+  - `T1110` — Brute Force (*Credential Access*)
+  - `T1078` — Valid Accounts (*Initial Access*)
+  - `T1053.003` — Scheduled Task/Job: Cron (*Persistence*)
+
+---
+
+## 1. Executive Summary
+
+A multi-stage intrusion sequence was simulated and detected against the `victim` VM. Repeated SSH authentication failures targeting the non-existent user `fakeuser` from `192.168.ххх.х triggered Wazuh correlation rule `5712` (Level 10, `T1110`). Approximately 15 minutes later, a successful SSH login (`5715`, Level 3) and PAM session open (`5501`, Level 3) were recorded, followed ~1.5 minutes later by a user crontab modification (`2832`, Level 5) under `analyst`.
+
+---
+
+## 2. Timeline of Events
+
+> **Timezone note:** Wazuh Threat Hunting displays timestamps in the analyst's local timezone (CET / UTC+1), whereas raw `journald` entries in the screenshots appear in UTC.
+
+| Local Time (CET / UTC+1) | Log Time (UTC) | Rule ID | Level | Description & Context |
+| :--- | :--- | :---: | :---: | :--- |
+| 19:16:28 | 18:16:27 | `5712` | 10 | `sshd: brute force trying to get access to the system. Non existent user.` (frequency: 8, `T1110`) |
+| 19:31:48 | — | `5715` | 3 | `sshd: authentication success.` |
+| 19:31:48 | — | `5501` | 3 | `PAM: Login session opened.` |
+| 19:33:11 | 18:33:10 | `2832` | 5 | `Crontab entry changed.` (`(analyst) REPLACE (analyst)`) |
+
+---
+
+## 3. Investigation & Evidence
+
+### 3.1. SSH Brute Force (`5712`)
+
+Correlation rule `5712` grouped 8 failed authentication attempts targeting `fakeuser` from `192.168.122.1`, with `previous_output` preserving the preceding `Failed password` and disconnect entries.
+
+- **Raw log sample:**
+  ```text
+  Dec 29 18:16:27 victim sshd[1687]: Failed password for invalid user fakeuser from 192.168.122.1 port 57732 ssh2
