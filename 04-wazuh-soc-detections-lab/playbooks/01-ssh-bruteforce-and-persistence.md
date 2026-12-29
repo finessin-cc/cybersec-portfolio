@@ -48,7 +48,7 @@ ls -la /var/spool/cron/crontabs/ /etc/cron.*
 # Check SSH authorized_keys for unauthorized entries
 sudo cat /home/analyst/.ssh/authorized_keys<img width="1807" height="953" alt="1" src="https://github.com/user-attachments/assets/8e2c5390-be05-485d-b418-e38f0350506d" />
 
-```
+
 [Trigger: 5712 (L10) / 5715 / 2832]
                │
                ▼
