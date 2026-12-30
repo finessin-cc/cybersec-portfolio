@@ -1,55 +1,46 @@
-# Incident Report #02: Privilege Escalation via `sudo` and Sensitive File Access
-
-- **Date:** December 29, 2026
-- **Target Host / Agent:** `victim` (`192.168.122.186`, Ubuntu 24.04.3 LTS)
-- **Account / Escalation Path:** `analyst` → `root` (`pts/0`, `/home/analyst`)
-- **Executed Command:** `/usr/bin/head -n 3 /etc/shadow`
-- **SIEM:** Wazuh 4.x (single-node Docker deployment)
-- **Rule Triggered:** `5402` — *Successful sudo to ROOT executed.* (Level 3)
-- **MITRE ATT&CK Mapping:**
-  - `T1548.003` — Abuse Elevation Control Mechanism: Sudo and Sudo Caching (*Privilege Escalation, Defense Evasion*)
-
----
-
-## 1. Executive Summary
-
-On December 29, 2026 at 20:28:05 CET (19:28:04 UTC), user `analyst` executed a `sudo` command on `victim` to read the first three lines of `/etc/shadow` as `root`. Wazuh detected the event under rule `5402` (`T1548.003`) and noted in `decoder.ftscomment` that this was the first time the user executed `sudo`. Although the activity targeted sensitive credential material, the default rule severity remained low (Level 3).
-
----
-
-## 2. Event Details
+# Incident Report #02: Sensitive Credential File Access via `sudo`
 
 | Field | Value |
 | :--- | :--- |
-| **Timestamp (CET / UTC+1)** | Dec 29, 2026 @ 20:28:05.872 |
-| **Log Timestamp (UTC)** | Dec 29 19:28:04 |
-| **Agent** | `victim` (`192.168.122.186`) |
-| **Source / Target User** | `analyst` → `root` |
+| **Timestamp (CET)** | Dec 29, 2026 @ 20:28:05.872 |
+| **Log timestamp (UTC)** | Dec 29 19:28:04 |
+| **Target / Agent** | `victim` (`192.168.122.186`, Ubuntu 24.04.3 LTS) |
+| **User** | `analyst` to `root` |
 | **TTY / PWD** | `pts/0` / `/home/analyst` |
 | **Command** | `/usr/bin/head -n 3 /etc/shadow` |
-| **Rule ID / Level** | `5402` / `3` |
-| **MITRE ATT&CK** | `T1548.003` (Privilege Escalation, Defense Evasion) |
-| **FTS Note** | First time user executed the sudo command |
+| **Rule / Level** | `5402` *Successful sudo to ROOT executed* / 3 |
+| **Verdict** | True Positive (simulated activity) |
 
----
+**MITRE ATT&CK:** `T1003.008` OS Credential Dumping: /etc/passwd and /etc/shadow, `T1548.003` Sudo and Sudo Caching
 
-## 3. Evidence & Raw Log
+## 1. Executive Summary
 
-- **Raw log (`full_log`):**
-  ```text
-  Dec 29 19:28:04 victim sudo[2232]:  analyst : TTY=pts/0 ; PWD=/home/analyst ; USER=root ; COMMAND=/usr/bin/head -n 3 /etc/shadow
-<img width="1864" height="927" alt="Screenshot from 2026-12-29 20-29-18" src="https://github.com/user-attachments/assets/227e4aee-e8b1-4401-a3b9-115d20088ea0" />
-<img width="1864" height="927" alt="Screenshot from 2026-12-29 20-29-48" src="https://github.com/user-attachments/assets/d0a63d81-71ac-427b-a652-61650c600d1c" />
-<img width="1864" height="927" alt="Screenshot from 2026-12-29 20-29-59" src="https://github.com/user-attachments/assets/30854e6b-92a9-4835-82a2-01fdd3d08185" />
+User `analyst` used `sudo` to read the first three lines of `/etc/shadow` as `root`. Wazuh detected it with rule `5402`. The file holds password hashes, but the alert severity was only Level 3.
 
-## 4. Detection Gap & Analysis
-Low default severity on sensitive targets: Rule 5402 fires at Level 3 regardless of whether the command is routine maintenance (e.g., apt update) or access to high-value files such as /etc/shadow.
+> **Context:** `analyst` already had `sudo` rights, so no vulnerability was exploited. The risk is the misuse of legitimate privileges to access credential material.
 
-Risk of alert fatigue / missed triage: In high-volume environments, Level 3 sudo alerts are often deprioritized, creating a blind spot for credential access attempts.
+## 2. Evidence
 
-## 5. Remediation & Next Steps
-Restrict sudoers privileges: Limit analyst to explicitly required commands and avoid broad NOPASSWD rules.
+```text
+Dec 29 19:28:04 victim sudo[2232]:  analyst : TTY=pts/0 ; PWD=/home/analyst ; USER=root ; COMMAND=/usr/bin/head -n 3 /etc/shadow
+```
 
-Protect /etc/shadow: Verify permissions (640, root:shadow) and monitor access via auditd watch rules.
+![Wazuh evidence 1](https://github.com/user-attachments/assets/227e4aee-e8b1-4401-a3b9-115d20088ea0)
 
-Custom SIEM detection (Case 03): Add a local Wazuh rule (local_rules.xml) that elevates severity (e.g., Level 12) when 5402 or sudo logs reference /etc/shadow or /etc/sudoers.
+![Wazuh evidence 2](https://github.com/user-attachments/assets/d0a63d81-71ac-427b-a652-61650c600d1c)
+
+![Wazuh evidence 3](https://github.com/user-attachments/assets/30854e6b-92a9-4835-82a2-01fdd3d08185)
+
+## 3. Analysis
+
+**What would make this benign:** an authorized administrator performing a documented task, such as an account audit, with a change ticket.
+
+**What would make it malicious:** access right after a suspicious login, by a user with no administrative duties, or followed by copying or transferring the data.
+
+**Detection gap:** rule `5402` is Level 3 for both routine maintenance (for example `apt update`) and access to `/etc/shadow`. In a busy SOC this is likely to be missed.
+
+## 4. Recommendations
+
+1. Limit `analyst` to the required `sudo` commands and avoid broad `NOPASSWD` rules.
+2. Verify `/etc/shadow` permissions (`640`, `root:shadow`) and review auditd watch alerts for it.
+3. Raise severity for sensitive files with a custom rule: see [Case 03](03-custom-rules-local-xml.md).
