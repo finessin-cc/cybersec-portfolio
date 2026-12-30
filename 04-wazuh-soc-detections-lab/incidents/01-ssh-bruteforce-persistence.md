@@ -12,6 +12,7 @@
   - `T1053.003` — Scheduled Task/Job: Cron (*Persistence*)
 
 ---
+<img width="1807" height="953" alt="1 (1)" src="https://github.com/user-attachments/assets/92ea5dc3-ca1c-4ff7-a465-871a58eb645d" />
 
 ## 1. Executive Summary
 
@@ -36,8 +37,14 @@ A multi-stage intrusion sequence was simulated and detected against the `victim`
 
 ### 3.1. SSH Brute Force (`5712`)
 
+<img width="1807" height="953" alt="Rule5712-1" src="https://github.com/user-attachments/assets/8e46e01d-fbb1-4cb9-a5f7-0bd9e60cc350" />
+<img width="1807" height="953" alt="Rule 5712-2" src="https://github.com/user-attachments/assets/d7924822-d77c-437e-8dbf-137a9a6b6649" />
 Correlation rule `5712` grouped 8 failed authentication attempts targeting `fakeuser` from `192.168.122.1`, with `previous_output` preserving the preceding `Failed password` and disconnect entries.
 
 - **Raw log sample:**
   ```text
   Dec 29 18:16:27 victim sshd[1687]: Failed password for invalid user fakeuser from 192.168.122.1 port 57732 ssh2
+
+<img width="1864" height="927" alt="timeline_ssh_cron" src="https://github.com/user-attachments/assets/a8ee1844-5439-4df1-9712-44258e0a2247" />
+<img width="1864" height="927" alt="crontab_rule_2832" src="https://github.com/user-attachments/assets/f1311a5b-d7b6-4c0f-9497-f35fe60d4d90" />
+  
