@@ -47,4 +47,30 @@ Correlation rule `5712` grouped 8 failed authentication attempts targeting `fake
 
 <img width="1864" height="927" alt="timeline_ssh_cron" src="https://github.com/user-attachments/assets/a8ee1844-5439-4df1-9712-44258e0a2247" />
 <img width="1864" height="927" alt="crontab_rule_2832" src="https://github.com/user-attachments/assets/f1311a5b-d7b6-4c0f-9497-f35fe60d4d90" />
-  
+
+Evidence (alert details & MITRE ATT&CK mapping):
+
+3.2. Initial Access & Cron Persistence (5715, 5501, 2832)
+An authenticated SSH session was established (5715 + 5501), followed by crontab - replacing the analyst job table (2832).
+
+Raw log sample:
+
+Plaintext
+Dec 29 18:33:10 victim crontab[1837]: (analyst) REPLACE (analyst)
+Evidence (Threat Hunting timeline & crontab alert details):
+
+## 4. Indicators & Detection Gaps
+Indicators (Lab): 192.168.122.1 (source IP), 192.168.122.186 (target host), analyst (account with modified crontab).
+
+Visibility Gap 1 — Missing command payload: Built-in rule 2832 logs only report REPLACE, not the exact cron entry added. Full verification requires host inspection (crontab -l) or File Integrity Monitoring (FIM) / auditd.
+
+Visibility Gap 2 — Low standalone severity & missing MITRE tag: Rule 2832 defaults to Level 5 without T1053.003 enrichment in this view, making it easy to miss in high-volume environments.
+
+## 5. Remediation & Hardening
+Harden SSH: Disable password authentication (PasswordAuthentication no), enforce key-based auth, and disable direct root login (PermitRootLogin no).
+
+Throttle brute force: Deploy fail2ban or firewall rate-limiting on 22/tcp.
+
+Add correlation: Create a custom Wazuh rule/correlation that elevates severity when 5715 or 2832 follows 5712 within a short time window.
+
+Lab cleanup: Remove the test cron entry (crontab -r or edit via crontab -e) after validation.
