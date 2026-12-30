@@ -38,3 +38,18 @@ On December 29, 2026 at 20:28:05 CET (19:28:04 UTC), user `analyst` executed a `
 - **Raw log (`full_log`):**
   ```text
   Dec 29 19:28:04 victim sudo[2232]:  analyst : TTY=pts/0 ; PWD=/home/analyst ; USER=root ; COMMAND=/usr/bin/head -n 3 /etc/shadow
+<img width="1864" height="927" alt="Screenshot from 2026-12-29 20-29-18" src="https://github.com/user-attachments/assets/227e4aee-e8b1-4401-a3b9-115d20088ea0" />
+<img width="1864" height="927" alt="Screenshot from 2026-12-29 20-29-48" src="https://github.com/user-attachments/assets/d0a63d81-71ac-427b-a652-61650c600d1c" />
+<img width="1864" height="927" alt="Screenshot from 2026-12-29 20-29-59" src="https://github.com/user-attachments/assets/30854e6b-92a9-4835-82a2-01fdd3d08185" />
+
+## 4. Detection Gap & Analysis
+Low default severity on sensitive targets: Rule 5402 fires at Level 3 regardless of whether the command is routine maintenance (e.g., apt update) or access to high-value files such as /etc/shadow.
+
+Risk of alert fatigue / missed triage: In high-volume environments, Level 3 sudo alerts are often deprioritized, creating a blind spot for credential access attempts.
+
+## 5. Remediation & Next Steps
+Restrict sudoers privileges: Limit analyst to explicitly required commands and avoid broad NOPASSWD rules.
+
+Protect /etc/shadow: Verify permissions (640, root:shadow) and monitor access via auditd watch rules.
+
+Custom SIEM detection (Case 03): Add a local Wazuh rule (local_rules.xml) that elevates severity (e.g., Level 12) when 5402 or sudo logs reference /etc/shadow or /etc/sudoers.
