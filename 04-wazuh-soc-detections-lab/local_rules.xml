@@ -1,0 +1,23 @@
+
+<group name="local,syslog,sudo,">
+  <rule id="100002" level="12">
+    <if_sid>5402</if_sid>
+    <field name="command" type="pcre2">(/etc/shadow|/etc/sudoers|/etc/gshadow)</field>
+    <description>Custom Alert: sudo access to sensitive file</description>
+    <mitre>
+      <id>T1003</id>
+      <id>T1548</id>
+    </mitre>
+    <group>credential_access,privilege_escalation,</group>
+  </rule>
+  <rule id="100003" level="10">
+    <if_sid>5402</if_sid>
+    <field name="command" type="pcre2">(/tmp/|/dev/shm/)</field>
+    <description>Custom Alert: sudo execution from temporary path</description>
+    <mitre>
+      <id>T1059</id>
+      <id>T1548</id>
+    </mitre>
+    <group>execution,suspicious_activity,</group>
+  </rule>
+</group>
